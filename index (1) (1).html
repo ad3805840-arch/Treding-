@@ -1,0 +1,56 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trading IA</title>
+<style>
+:root{--bg:#0b1020;--card:#151c33;--line:#243056;--txt:#eef2ff;--mut:#98a3c7;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#6366f1}
+*{box-sizing:border-box}body{margin:0;font:17px/1.4 system-ui,sans-serif;background:linear-gradient(#0b1020,#10172e);color:var(--txt);padding:14px 14px 90px}
+h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--mut);font-size:14px;margin-bottom:14px}.demo{display:inline-block;background:#1e293b;border:1px solid var(--warn);color:var(--warn);border-radius:99px;padding:2px 10px;font-size:13px;margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}.card.off{opacity:.45;pointer-events:none}
+.h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.n{width:30px;height:30px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-weight:700;flex:none}.card.done .n{background:var(--ok)}
+.t{font-weight:700;font-size:18px;flex:1}.chip{font-size:13px;border-radius:99px;padding:3px 10px;background:#1e293b;color:var(--mut)}.chip.ok{background:#14532d;color:#bbf7d0}.chip.bad{background:#7f1d1d;color:#fecaca}.chip.wait{background:#78350f;color:#fde68a}
+p{margin:6px 0;color:var(--mut);font-size:15px}input[type=password]{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0b1020;color:var(--txt);font-size:16px;margin:6px 0}
+button{width:100%;padding:15px;border:0;border-radius:12px;font-size:17px;font-weight:600;background:var(--acc);color:#fff;margin-top:8px}button.sec{background:#26335f}button.red{background:var(--bad)}button:disabled{opacity:.5}
+img#pv{max-width:100%;border-radius:12px;margin-top:8px;display:none}.msg{margin-top:8px;font-size:15px}.err{color:#fca5a5}.good{color:#86efac}
+.ag{background:#0b1020;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;white-space:pre-wrap}.ag b{color:#a5b4fc;display:block;margin-bottom:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;background:#0b1020ee;border-top:1px solid var(--line)}.bar button{margin:0}
+progress{width:100%;height:8px;margin-top:8px}details{margin-top:6px}pre{white-space:pre-wrap;font-size:12px;color:var(--mut)}
+</style></head><body>
+<h1>Trading IA <span class="demo">DÉMO</span></h1><div class="sub">Suis les 4 étapes dans l'ordre. Aucun ordre n'est envoyé.</div>
+
+<div class="card" id="c1"><div class="h"><div class="n">1</div><div class="t">Clé Gemini</div><span class="chip" id="s1">…</span></div>
+<p>Colle ta clé Gemini ici (une seule fois), puis teste-la.</p>
+<input id="k" type="password" placeholder="Colle ta clé ici" autocomplete="off">
+<button onclick="saveK()">Enregistrer la clé</button><button class="sec" onclick="testK()">Tester la clé</button><button class="sec" onclick="delK()">Retirer la clé</button><div class="msg" id="m1"></div></div>
+
+<div class="card off" id="c2"><div class="h"><div class="n">2</div><div class="t">Capture du graphique</div><span class="chip" id="s2">…</span></div>
+<p>Prends une capture d'écran du graphique MT5 (le nom du marché doit être visible en haut), puis envoie-la.</p>
+<input id="f" type="file" accept="image/*" hidden onchange="shot()"><button onclick="f.click()">📷 Choisir la capture</button><img id="pv"><progress id="p2" hidden></progress><div class="msg" id="m2"></div></div>
+
+<div class="card off" id="c3"><div class="h"><div class="n">3</div><div class="t">Données MT5</div><span class="chip" id="s3">…</span></div>
+<p id="d3">En attente du pont MT5 (voir README).</p></div>
+
+<div class="card off" id="c4"><div class="h"><div class="n">4</div><div class="t">Analyse par les agents</div></div>
+<button onclick="run()">Lancer l'analyse</button><progress id="p4" hidden></progress><div id="an"></div></div>
+
+<details class="card"><summary>Journal et limites</summary><p id="rk"></p><pre id="lg"></pre></details>
+<div class="bar"><button class="red" id="kb" onclick="kill()">⛔ Arrêt d'urgence</button></div>
+<script>
+let pw=sessionStorage.pw||(sessionStorage.pw=prompt('Mot de passe de l\'appli')||''),st={};const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function api(p,m='GET',b){try{const r=await fetch(p,{method:m,headers:{'content-type':'application/json','x-app-password':pw},body:b?JSON.stringify(b):undefined});const j=await r.json();if(r.status==401){sessionStorage.removeItem('pw');alert('Mot de passe refusé, recharge la page')}return{ok:r.ok,j}}catch(e){return{ok:false,j:{error:'Réseau indisponible'}}}}
+function chip(e,t,c){e.textContent=t;e.className='chip '+(c||'')}
+async function ref(){const{ok,j}=await api('/api/state');if(!ok)return;st=j;const g=j.gemini,okG=g==='connected';
+ const L={not_configured:['Non configurée',''],saved:['Enregistrée, à tester','wait'],testing:['Test en cours…','wait'],connected:['Connectée','ok'],failed:['Échec du test','bad']}[g];chip($('s1'),L[0],L[1]);$('c1').classList.toggle('done',okG);
+ $('c2').classList.toggle('off',!okG);$('c2').classList.toggle('done',!!j.ref);chip($('s2'),j.ref?j.ref.symbol+' · '+j.ref.timeframe:'À faire',j.ref?'ok':'');
+ const m=j.mt5;$('c3').classList.toggle('off',!j.ref);$('c3').classList.toggle('done',m==='connected');chip($('s3'),{not_connected:'Non connecté',connected:'Connecté',data_unavailable:'Indisponibles'}[m],m==='connected'?'ok':'bad');
+ $('d3').textContent=m==='connected'?`Données réelles reçues: ${j.symbol} ${j.timeframe} (il y a ${j.dataAgeSec}s)`:m==='data_unavailable'?'Les données sont trop anciennes. Vérifie le pont MT5.':'Aucune donnée reçue. Le pont MT5 doit envoyer les bougies (voir README).';
+ $('c4').classList.toggle('off',!(okG&&j.ref&&m==='connected'));
+ $('kb').textContent=j.killed?'✅ Lever l\'arrêt d\'urgence':'⛔ Arrêt d\'urgence';$('rk').textContent=`Mode ${j.mode} · perte max/jour ${j.risk.maxDailyLossPct}% · risque/position ${j.risk.maxRiskPerTradePct}% (affichés, pas encore appliqués)`;
+ $('lg').textContent=j.logs.map(l=>l.t.slice(11,19)+' '+l.m).join('\n')}
+async function saveK(){const r=await api('/api/gemini/key','POST',{key:$('k').value});$('k').value='';$('m1').innerHTML=r.ok?'<span class=good>Clé enregistrée. Teste-la maintenant.</span>':'<span class=err>'+esc(r.j.error)+'</span>';ref()}
+async function testK(){chip($('s1'),'Test en cours…','wait');const r=await api('/api/gemini/test','POST');$('m1').innerHTML=r.j.status==='connected'?'<span class=good>Clé valide ✔</span>':'<span class=err>'+esc(r.j.error||'La clé a été refusée par Gemini.')+'</span>';ref()}
+async function delK(){if(confirm('Retirer la clé Gemini ?')){await api('/api/gemini/key','DELETE');$('m1').textContent='';ref()}}
+async function kill(){await api('/api/kill','POST',{on:!st.killed});ref()}
+function small(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.85);res(u)};im.onerror=rej;im.src=URL.createObjectURL(file)})}
+async function shot(){const file=$('f').files[0];if(!file)return;$('m2').textContent='';$('p2').hidden=false;try{const u=await small(file);$('pv').src=u;$('pv').style.display='block';const r=await api('/api/screenshot','POST',{image:u.split(',')[1],mime:'image/jpeg'});$('m2').innerHTML=r.ok?`<span class=good>Reconnu: ${esc(r.j.ref.symbol)} ${esc(r.j.ref.timeframe)}</span>`:'<span class=err>'+esc(r.j.error)+'</span>'}catch{$('m2').innerHTML='<span class=err>Image illisible</span>'}$('p2').hidden=true;ref()}
+async function run(){$('p4').hidden=false;$('an').textContent='';const r=await api('/api/analyze','POST');$('p4').hidden=true;$('an').innerHTML=r.ok?(r.j.blocked?'<div class="ag"><b>⛔ Bloqué par l\'agent risque</b>'+esc(r.j.reason)+'</div>':'')+r.j.agents.map(a=>`<div class="ag"><b>${esc(a.role)}</b>${esc(a.text)}</div>`).join(''):'<div class="msg err">'+esc(r.j.error)+'</div>';ref()}
+ref();setInterval(ref,8000);
+</script></body></html>
